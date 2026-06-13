@@ -7,6 +7,7 @@ DEFAULT_MODEL = "hexgrad/Kokoro-82M"
 DEFAULT_FORMAT = "mp3"
 DEFAULT_PADDING_MS = 800
 VIDEO_AUTO_SLIDE_FALLBACK_MS = 1000
+PRESENTATION_RUNTIME_NAME = "slide-audio-runtime.js"
 SCHEMA = "slide-narration/v1"
 NOTES_BLOCK_START = "::: {.notes}"
 BLOCK_END = ":::"

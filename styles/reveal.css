@@ -1,0 +1,223 @@
+@font-face {
+  font-family: "Maple Mono NF CN";
+  src: url("../assets/fonts/MapleMono-NF-CN-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maple Mono NF CN";
+  src: url("../assets/fonts/MapleMono-NF-CN-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maple Mono NF CN";
+  src: url("../assets/fonts/MapleMono-NF-CN-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maple Mono NF CN";
+  src: url("../assets/fonts/MapleMono-NF-CN-BoldItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+body {
+  background: #f6f3ea;
+  color: #1f2430;
+}
+
+:root {
+  --slide-paper: #fbf8f1;
+  --slide-ink: #1f2430;
+  --slide-accent: #8f2d14;
+  --slide-accent-soft: #d9a441;
+  --slide-border: rgba(143, 45, 20, 0.18);
+  --slide-shadow: 0 16px 48px rgba(31, 36, 48, 0.09);
+  --slide-card-shadow: 0 10px 30px rgba(31, 36, 48, 0.08);
+}
+
+.reveal {
+  font-family:
+    "Noto Sans",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Avenir Next",
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  font-size: 34px;
+  line-height: 1.25;
+  color: #1f2430;
+}
+
+.reveal .slides {
+  text-align: left;
+}
+
+.reveal .slides section {
+  box-sizing: border-box;
+}
+
+.reveal h1,
+.reveal h2,
+.reveal h3 {
+  color: #8f2d14;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.reveal a {
+  color: #0f766e;
+}
+
+.reveal .slide-number {
+  color: #6b7280;
+}
+
+.reveal .code-copy-outer-scaffold {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0.9em 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reveal .code-copy-button {
+  display: none !important;
+}
+
+.reveal div.sourceCode {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto !important;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible !important;
+}
+
+.reveal pre {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  font-size: 0.76em;
+}
+
+.reveal pre code {
+  font-family:
+    "Maple Mono NF CN",
+    "Noto Sans Mono",
+    "Noto Sans Mono CJK SC",
+    "SFMono-Regular",
+    Consolas,
+    "Liberation Mono",
+    monospace;
+  display: block;
+  max-width: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  font-size: 1em;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.reveal pre.numberSource code>span,
+.reveal pre>code.sourceCode>span {
+  display: block;
+  padding-left: 0 !important;
+  text-indent: 0 !important;
+}
+
+.reveal pre.numberSource code>span>a:first-child {
+  display: none;
+}
+
+.reveal pre.numberSource code>span>a:first-child::before {
+  content: none !important;
+  display: none !important;
+}
+
+.reveal .visual-slide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 0.35em;
+}
+
+.reveal .visual-frame {
+  width: 100%;
+  height: min(62vh, 560px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.reveal .visual-frame img,
+.reveal .visual-frame svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  margin: 0;
+}
+
+.reveal .split-visual-slide {
+  margin-top: 0.25em;
+}
+
+.reveal .split-visual-slide .columns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+}
+
+.reveal .split-visual-slide .column {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.reveal .split-visual-slide .visual-frame {
+  width: 100%;
+  min-height: 420px;
+  max-height: 520px;
+  padding: 1.5%;
+}
+
+.reveal .visual-frame>p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
