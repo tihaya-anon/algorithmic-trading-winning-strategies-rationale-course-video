@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Narration and video-prep pipeline for course slides"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "rich>=14.0.0",
+    "typer>=0.16.0",
+]
 
 [project.scripts]
 build-slide-narration = "course_video.cli:main"

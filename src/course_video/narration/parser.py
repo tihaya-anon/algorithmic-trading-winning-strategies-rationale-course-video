@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .constants import BLOCK_END, HEADING_RE, NOTES_BLOCK_START
-from .text import normalize_notes, sha256_text, slugify
-from .types import SlideNotes
+from course_video.constants import BLOCK_END, HEADING_RE, NOTES_BLOCK_START
+from course_video.models import SlideNotes
+from course_video.utils import normalize_notes, sha256_text, slugify
 
 
 def extract_slides(section_file: Path) -> list[SlideNotes]:

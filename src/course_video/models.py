@@ -24,3 +24,23 @@ class RenderedSlideTiming:
 class SectionTarget:
     source_file: Path
     output_dir: Path
+
+
+@dataclass(frozen=True)
+class RepositoryPaths:
+    repo_root: Path
+    illustration_dir: Path
+    tts_dir: Path
+    artifacts_dir: Path
+
+
+@dataclass(frozen=True)
+class BuildOptions:
+    section: Path | None
+    check: bool
+    rebuild: bool
+    voice: str
+    model: str
+    audio_format: str
+    engine: str
+    padding_ms: int

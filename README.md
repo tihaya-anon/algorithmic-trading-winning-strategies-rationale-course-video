@@ -12,12 +12,22 @@ the course content in `../illustration`.
 
 Generated outputs are organized by section slug under `artifacts/`.
 
+The code is organized by workflow boundary:
+
+- `src/course_video/narration/` owns slide-note extraction, TTS synthesis,
+  manifest generation, and render-ready slide output.
+- `src/course_video/utils/` holds shared text helpers.
+- `src/course_video/models.py` defines shared pipeline data structures.
+
 ## Setup
 
 ```bash
 cd course-video
 uv sync
 ```
+
+The default paths assume this repository sits beside `../illustration` and
+`../tts`.
 
 ## Usage
 
@@ -38,6 +48,23 @@ Validate generated outputs without calling TTS:
 
 ```bash
 uv run build-slide-narration --check
+```
+
+Force a section to regenerate even when matching outputs already exist:
+
+```bash
+uv run build-slide-narration \
+  --section chapters/chapter-01/sections/01-the-importance-of-backtesting \
+  --rebuild
+```
+
+Use placeholder audio when you want to validate the pipeline without waiting on
+full TTS initialization:
+
+```bash
+uv run build-slide-narration \
+  --section chapters/chapter-01/sections/01-the-importance-of-backtesting \
+  --engine placeholder
 ```
 
 The command reads from `../illustration` by default and writes generated files

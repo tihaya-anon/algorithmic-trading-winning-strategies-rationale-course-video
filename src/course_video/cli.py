@@ -1,92 +1,129 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import argparse
-import json
-import sys
 from pathlib import Path
 
+import typer
+from rich.console import Console
+from rich.progress import BarColumn, Progress, SpinnerColumn, TaskID, TextColumn, TimeElapsedColumn
+
 from .constants import DEFAULT_FORMAT, DEFAULT_MODEL, DEFAULT_PADDING_MS, DEFAULT_VOICE
-from .manifest import build_manifest, load_manifest, validate_manifest
-from .parser import extract_slides
-from .render import validate_rendered_slides, write_render_ready_slides
-from .text import sha256_text
-from .types import SectionTarget
+from .models import BuildOptions, RepositoryPaths, SectionTarget, SlideNotes
+from .narration import build_narration, check_narration_outputs
+
+console = Console(stderr=True)
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
-    repo_root = Path(__file__).resolve().parents[3]
-    illustration_dir = resolve_path(repo_root, args.illustration_dir)
-    tts_dir = resolve_path(repo_root, args.tts_dir)
-    artifacts_dir = resolve_path(repo_root, args.artifacts_dir)
-    section_targets = discover_section_targets(illustration_dir, artifacts_dir, args.section)
-
-    if not section_targets:
-        print("build-slide-narration: no video-lesson-slides.qmd files found", file=sys.stderr)
-        return 1
-
-    failures = 0
-    for target in section_targets:
-        try:
-            process_section(target=target, tts_dir=tts_dir, args=args)
-        except Exception as exc:
-            failures += 1
-            rel = target.source_file.relative_to(illustration_dir)
-            print(f"build-slide-narration: {rel}: {exc}", file=sys.stderr)
-
-    return 1 if failures else 0
+class CliError(Exception):
+    pass
 
 
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        prog="build-slide-narration",
-        description="Extract slide speaker notes, synthesize narration audio, and write manifest metadata.",
-    )
-    parser.add_argument(
-        "--section",
-        type=Path,
-        help="Specific section directory or video-lesson-slides.qmd path relative to the illustration repository.",
-    )
-    parser.add_argument(
+def main() -> None:
+    try:
+        typer.run(build_slide_narration)
+    except CliError as exc:
+        console.print(f"[bold red]build-slide-narration failed:[/bold red] {exc}")
+        raise SystemExit(1) from exc
+
+
+def build_slide_narration(
+    section: Path | None = typer.Option(
+        None,
+        help="Section directory or video-lesson-slides.qmd path relative to the illustration repository.",
+    ),
+    check: bool = typer.Option(
+        False,
         "--check",
-        action="store_true",
-        help="Validate extracted notes, audio files, and manifest entries without calling TTS.",
-    )
-    parser.add_argument(
-        "--illustration-dir",
-        type=Path,
-        default=Path("../illustration"),
-        help="Illustration repository path. Default: ../illustration",
-    )
-    parser.add_argument(
-        "--tts-dir",
-        type=Path,
-        default=Path("../tts"),
-        help="Adjacent TTS repository path. Default: ../tts",
-    )
-    parser.add_argument(
-        "--artifacts-dir",
-        type=Path,
-        default=Path("artifacts"),
-        help="Output directory for generated narration artifacts. Default: artifacts",
-    )
-    parser.add_argument("--voice", default=DEFAULT_VOICE, help=f"TTS voice name. Default: {DEFAULT_VOICE}")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"TTS model identifier. Default: {DEFAULT_MODEL}")
-    parser.add_argument(
+        help="Validate extracted notes, audio files, and rendered slide outputs without calling TTS.",
+    ),
+    rebuild: bool = typer.Option(
+        False,
+        "--rebuild",
+        help="Force regeneration even when matching audio and manifest entries already exist.",
+    ),
+    illustration_dir: Path = typer.Option(
+        Path("../illustration"),
+        help="Illustration repository path.",
+    ),
+    tts_dir: Path = typer.Option(
+        Path("../tts"),
+        help="Adjacent TTS repository path.",
+    ),
+    artifacts_dir: Path = typer.Option(
+        Path("artifacts"),
+        help="Output directory for generated narration artifacts.",
+    ),
+    voice: str = typer.Option(DEFAULT_VOICE, help="TTS voice name."),
+    model: str = typer.Option(DEFAULT_MODEL, help="TTS model identifier."),
+    audio_format: str = typer.Option(
+        DEFAULT_FORMAT,
         "--format",
-        choices=("wav", "mp3"),
-        default=DEFAULT_FORMAT,
-        help=f"Audio format to generate. Default: {DEFAULT_FORMAT}",
+        help="Audio format to generate.",
+        case_sensitive=False,
+    ),
+    engine: str = typer.Option("auto", help="TTS engine forwarded to the adjacent TTS repository."),
+    padding_ms: int = typer.Option(
+        DEFAULT_PADDING_MS,
+        min=0,
+        help="Reveal auto-slide padding added after narration in milliseconds.",
+    ),
+) -> None:
+    options = BuildOptions(
+        section=section,
+        check=check,
+        rebuild=rebuild,
+        voice=voice,
+        model=model,
+        audio_format=audio_format.lower(),
+        engine=engine,
+        padding_ms=padding_ms,
     )
-    parser.add_argument("--engine", default="auto", help="TTS engine forwarded to ../tts. Default: auto")
-    parser.add_argument(
-        "--padding-ms",
-        type=int,
-        default=DEFAULT_PADDING_MS,
-        help=f"Reveal auto-slide padding added after narration. Default: {DEFAULT_PADDING_MS}",
+    repository_paths = resolve_repository_paths(
+        illustration_dir=illustration_dir,
+        tts_dir=tts_dir,
+        artifacts_dir=artifacts_dir,
     )
-    return parser.parse_args(argv)
+    validate_build_options(options)
+    failures = run_pipeline(repository_paths=repository_paths, options=options)
+    if failures:
+        raise typer.Exit(code=1)
+
+
+def resolve_repository_paths(
+    *,
+    illustration_dir: Path,
+    tts_dir: Path,
+    artifacts_dir: Path,
+) -> RepositoryPaths:
+    repo_root = Path(__file__).resolve().parents[2]
+    resolved_paths = RepositoryPaths(
+        repo_root=repo_root,
+        illustration_dir=resolve_path(repo_root, illustration_dir),
+        tts_dir=resolve_path(repo_root, tts_dir),
+        artifacts_dir=resolve_path(repo_root, artifacts_dir),
+    )
+    validate_repository_paths(resolved_paths)
+    return resolved_paths
+
+
+def validate_repository_paths(paths: RepositoryPaths) -> None:
+    if not paths.illustration_dir.is_dir():
+        raise CliError(f"illustration directory not found: {paths.illustration_dir}")
+    if not paths.tts_dir.is_dir():
+        raise CliError(f"TTS directory not found: {paths.tts_dir}")
+
+
+def validate_build_options(options: BuildOptions) -> None:
+    if options.audio_format not in {"mp3", "wav"}:
+        raise CliError(f"unsupported audio format: {options.audio_format}. Expected one of: mp3, wav")
+    if not options.voice.strip():
+        raise CliError("--voice must not be empty")
+    if not options.model.strip():
+        raise CliError("--model must not be empty")
+    if not options.engine.strip():
+        raise CliError("--engine must not be empty")
+    if options.check and options.rebuild:
+        raise CliError("--check and --rebuild cannot be used together")
 
 
 def resolve_path(repo_root: Path, path: Path) -> Path:
@@ -95,75 +132,127 @@ def resolve_path(repo_root: Path, path: Path) -> Path:
     return (repo_root / path).resolve()
 
 
+def run_pipeline(*, repository_paths: RepositoryPaths, options: BuildOptions) -> int:
+    section_targets = discover_section_targets(repository_paths, options.section)
+    if not section_targets:
+        raise CliError("no video-lesson-slides.qmd files found for the requested section")
+
+    failures = 0
+    with create_progress() as progress:
+        task_id = progress.add_task("sections", total=len(section_targets), current_section="waiting", current_slide="")
+        for section_target in section_targets:
+            section_label = str(section_target.source_file.relative_to(repository_paths.illustration_dir))
+            progress.update(task_id, current_section=section_label, current_slide="preparing")
+            try:
+                process_section(
+                    section_target=section_target,
+                    repository_paths=repository_paths,
+                    options=options,
+                    progress=progress,
+                    task_id=task_id,
+                )
+            except Exception as exc:
+                failures += 1
+                rel = section_target.source_file.relative_to(repository_paths.illustration_dir)
+                console.print(f"[bold red]failed[/bold red] {rel}: {exc}")
+            finally:
+                progress.advance(task_id)
+
+    if failures:
+        console.print(f"[bold red]{failures} section(s) failed[/bold red]")
+    return failures
+
+
 def discover_section_targets(
-    illustration_dir: Path,
-    artifacts_dir: Path,
-    section: Path | None,
+    repository_paths: RepositoryPaths,
+    requested_section: Path | None,
 ) -> list[SectionTarget]:
-    if section is None:
+    illustration_dir = repository_paths.illustration_dir
+    artifacts_dir = repository_paths.artifacts_dir
+    if requested_section is None:
         source_files = sorted(illustration_dir.glob("chapters/chapter-*/sections/[0-9][0-9]-*/video-lesson-slides.qmd"))
         return [build_section_target(illustration_dir, artifacts_dir, source_file) for source_file in source_files]
 
-    candidate = (illustration_dir / section).resolve() if not section.is_absolute() else section.resolve()
-    if candidate.is_dir():
-        candidate = candidate / "video-lesson-slides.qmd"
+    candidate = resolve_section_file(illustration_dir, requested_section)
     if not candidate.is_file():
-        return []
+        raise CliError(f"section file not found: {candidate}")
     return [build_section_target(illustration_dir, artifacts_dir, candidate)]
+
+
+def resolve_section_file(illustration_dir: Path, requested_section: Path) -> Path:
+    candidate = requested_section.resolve() if requested_section.is_absolute() else (illustration_dir / requested_section).resolve()
+    if candidate.is_dir():
+        return candidate / "video-lesson-slides.qmd"
+    return candidate
 
 
 def build_section_target(illustration_dir: Path, artifacts_dir: Path, source_file: Path) -> SectionTarget:
     rel = source_file.relative_to(illustration_dir)
     if len(rel.parts) < 5:
-        raise ValueError(f"unexpected section path: {source_file}")
+        raise CliError(f"unexpected section path layout: {source_file}")
     output_dir = artifacts_dir / rel.parts[1] / rel.parts[3]
     return SectionTarget(source_file=source_file, output_dir=output_dir)
 
 
-def process_section(target: SectionTarget, tts_dir: Path, args: argparse.Namespace) -> None:
-    slides = extract_slides(target.source_file)
-    source_hash = sha256_text(target.source_file.read_text(encoding="utf-8"))
-    manifest_path = target.output_dir / "manifest.json"
-    rendered_slides_path = target.output_dir / "video-lesson-slides.auto.qmd"
-    existing_manifest = load_manifest(manifest_path)
-
-    if args.check:
-        validate_manifest(
-            manifest_path=manifest_path,
-            slides=slides,
-            source_hash=source_hash,
-            voice=args.voice,
-            model=args.model,
-            audio_format=args.format,
-            padding_ms=args.padding_ms,
-            source_name=target.source_file.name,
+def process_section(
+    *,
+    section_target: SectionTarget,
+    repository_paths: RepositoryPaths,
+    options: BuildOptions,
+    progress: Progress,
+    task_id: TaskID,
+) -> None:
+    if options.check:
+        progress.update(task_id, current_slide="validating outputs")
+        check_narration_outputs(
+            section_target=section_target,
+            options=options,
         )
-        validate_rendered_slides(
-            source_file=target.source_file,
-            rendered_file=rendered_slides_path,
-            manifest_path=manifest_path,
-        )
-        print(f"checked {target.source_file}")
+        log_success("checked", section_target.source_file, repository_paths.illustration_dir)
         return
 
-    manifest = build_manifest(
-        slides=slides,
-        source_hash=source_hash,
-        existing_manifest=existing_manifest,
-        voice=args.voice,
-        model=args.model,
-        audio_format=args.format,
-        engine=args.engine,
-        padding_ms=args.padding_ms,
-        tts_dir=tts_dir,
-        output_dir=target.output_dir,
-        source_name=target.source_file.name,
+    build_narration(
+        section_target=section_target,
+        repository_paths=repository_paths,
+        options=options,
+        on_slide_start=lambda slide, index, total: update_slide_progress(
+            progress=progress,
+            task_id=task_id,
+            slide=slide,
+            slide_index=index,
+            total_slides=total,
+        ),
     )
-    target.output_dir.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    write_render_ready_slides(
-        source_file=target.source_file,
-        rendered_file=rendered_slides_path,
-        manifest=manifest,
+    log_success("built", section_target.source_file, repository_paths.illustration_dir)
+
+
+def create_progress() -> Progress:
+    return Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("{task.completed}/{task.total}"),
+        TextColumn("{task.fields[current_section]}"),
+        TextColumn("{task.fields[current_slide]}"),
+        TimeElapsedColumn(),
+        console=console,
     )
-    print(f"built {target.source_file}")
+
+
+def update_slide_progress(
+    *,
+    progress: Progress,
+    task_id: TaskID,
+    slide: SlideNotes,
+    slide_index: int,
+    total_slides: int,
+) -> None:
+    progress.update(
+        task_id,
+        current_slide=f"slide {slide_index}/{total_slides}: {slide.heading}",
+    )
+
+
+def log_success(action: str, source_file: Path, illustration_dir: Path) -> None:
+    rel = source_file.relative_to(illustration_dir)
+    console.print(f"[bold green]{action}[/bold green] {rel}")
