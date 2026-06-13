@@ -38,6 +38,8 @@ window.addEventListener("DOMContentLoaded", () => {
   let contentSlides = [];
   let currentAudio = null;
   let currentSlideIndex = -1;
+  let preloadedAudio = null;
+  let preloadedAudioUrl = null;
 
   const dispatchFinished = () => {
     log("presentation finished");
@@ -54,11 +56,32 @@ window.addEventListener("DOMContentLoaded", () => {
     currentAudio = null;
   };
 
+  const resolveAudioUrl = (entry) => {
+    return new URL(entry.audio, manifestBaseUrl).href;
+  };
+
+  const preloadSlideAudio = (slideIndex) => {
+    const entry = slideManifest.find((item) => Number(item.index) === slideIndex + 1);
+    if (!entry || !entry.audio) {
+      return;
+    }
+    const audioUrl = resolveAudioUrl(entry);
+    if (preloadedAudioUrl === audioUrl) {
+      return;
+    }
+    preloadedAudioUrl = audioUrl;
+    preloadedAudio = new Audio(audioUrl);
+    preloadedAudio.preload = "auto";
+    preloadedAudio.load();
+    log(`preload slide ${slideIndex + 1}: ${audioUrl}`);
+  };
+
   const playSlideAudio = (slideIndex) => {
     stopAudio();
     currentSlideIndex = slideIndex;
     if (slideIndex < 0) {
       log("current slide has no narration");
+      preloadSlideAudio(0);
       return;
     }
     const entry = slideManifest.find((item) => Number(item.index) === slideIndex + 1);
@@ -67,9 +90,17 @@ window.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const audioUrl = new URL(entry.audio, manifestBaseUrl).href;
+    const audioUrl = resolveAudioUrl(entry);
     log(`play slide ${slideIndex + 1}: ${audioUrl}`);
-    currentAudio = new Audio(audioUrl);
+    if (preloadedAudio && preloadedAudioUrl === audioUrl) {
+      currentAudio = preloadedAudio;
+      preloadedAudio = null;
+      preloadedAudioUrl = null;
+      currentAudio.currentTime = 0;
+      log("use preloaded audio");
+    } else {
+      currentAudio = new Audio(audioUrl);
+    }
     currentAudio.preload = "auto";
     currentAudio.addEventListener("loadedmetadata", () => {
       log(`audio metadata loaded: ${Math.round(currentAudio.duration * 1000)}ms`);
@@ -91,6 +122,7 @@ window.addEventListener("DOMContentLoaded", () => {
       log(`audio play failed: ${error && error.message ? error.message : error}`);
       console.warn("slide audio playback failed", error);
     });
+    preloadSlideAudio(slideIndex + 1);
   };
 
   const findContentSlideIndex = (slideElement) => {
