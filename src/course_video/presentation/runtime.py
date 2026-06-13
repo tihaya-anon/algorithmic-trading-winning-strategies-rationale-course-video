@@ -8,21 +8,47 @@ def runtime_filename() -> str:
 
 
 def runtime_source() -> str:
-    return """window.addEventListener("DOMContentLoaded", () => {
-  const reveal = window.Reveal;
-  if (!reveal) return;
+    return """const runtimeScript = document.currentScript;
+const TITLE_SLIDE_HOLD_MS = 2500;
 
-  const runtimeScript = document.currentScript;
-  if (!runtimeScript) return;
+window.addEventListener("DOMContentLoaded", () => {
+  const reveal = window.Reveal;
+  const debugConsole = createDebugConsole();
+  log("runtime boot");
+  if (!reveal) {
+    log("Reveal missing");
+    return;
+  }
+
+  if (!runtimeScript) {
+    log("runtime script tag missing");
+    return;
+  }
 
   const manifestUrl = runtimeScript.dataset.manifest;
-  if (!manifestUrl) return;
+  if (!manifestUrl) {
+    log("manifest URL missing");
+    return;
+  }
+  const manifestBaseUrl = new URL(manifestUrl, window.location.href);
+  log(`manifest URL: ${manifestBaseUrl.href}`);
+  configureTitleSlideHold();
 
   let slideManifest = [];
+  let contentSlides = [];
   let currentAudio = null;
+  let currentSlideIndex = -1;
+
+  const dispatchFinished = () => {
+    log("presentation finished");
+    window.dispatchEvent(new CustomEvent("course-video-finished", {
+      detail: { slideIndex: currentSlideIndex, slideCount: slideManifest.length }
+    }));
+  };
 
   const stopAudio = () => {
     if (!currentAudio) return;
+    log("stop audio");
     currentAudio.pause();
     currentAudio.currentTime = 0;
     currentAudio = null;
@@ -30,19 +56,52 @@ def runtime_source() -> str:
 
   const playSlideAudio = (slideIndex) => {
     stopAudio();
+    currentSlideIndex = slideIndex;
+    if (slideIndex < 0) {
+      log("current slide has no narration");
+      return;
+    }
     const entry = slideManifest.find((item) => Number(item.index) === slideIndex + 1);
-    if (!entry || !entry.audio) return;
+    if (!entry || !entry.audio) {
+      log(`missing audio entry for slide ${slideIndex + 1}`);
+      return;
+    }
 
-    currentAudio = new Audio(entry.audio);
+    const audioUrl = new URL(entry.audio, manifestBaseUrl).href;
+    log(`play slide ${slideIndex + 1}: ${audioUrl}`);
+    currentAudio = new Audio(audioUrl);
     currentAudio.preload = "auto";
+    currentAudio.addEventListener("loadedmetadata", () => {
+      log(`audio metadata loaded: ${Math.round(currentAudio.duration * 1000)}ms`);
+    }, { once: true });
+    currentAudio.addEventListener("canplaythrough", () => {
+      log("audio canplaythrough");
+    }, { once: true });
+    currentAudio.addEventListener("error", () => {
+      const mediaError = currentAudio.error;
+      log(`audio error: ${mediaError ? mediaError.code : "unknown"}`);
+    });
+    currentAudio.addEventListener("ended", () => {
+      log(`audio ended for slide ${slideIndex + 1}`);
+      if (slideIndex === slideManifest.length - 1) {
+        dispatchFinished();
+      }
+    }, { once: true });
     currentAudio.play().catch((error) => {
+      log(`audio play failed: ${error && error.message ? error.message : error}`);
       console.warn("slide audio playback failed", error);
     });
   };
 
-  const syncCurrentSlide = () => {
-    const indices = reveal.getIndices();
-    playSlideAudio(indices.h ?? 0);
+  const findContentSlideIndex = (slideElement) => {
+    return contentSlides.findIndex((item) => item === slideElement);
+  };
+
+  const syncCurrentSlide = (slideElement) => {
+    const currentSlide = slideElement || reveal.getCurrentSlide();
+    const slideIndex = findContentSlideIndex(currentSlide);
+    log(`sync slide ${slideIndex}`);
+    playSlideAudio(slideIndex);
   };
 
   fetch(manifestUrl)
@@ -52,13 +111,62 @@ def runtime_source() -> str:
     })
     .then((manifest) => {
       slideManifest = Array.isArray(manifest.slides) ? manifest.slides : [];
-      reveal.on("slidechanged", syncCurrentSlide);
+      contentSlides = Array.from(document.querySelectorAll(".reveal .slides section.slide.level2"));
+      log(`manifest loaded: ${slideManifest.length} slides`);
+      log(`content slides found: ${contentSlides.length}`);
+      reveal.on("slidechanged", (event) => syncCurrentSlide(event.currentSlide));
       reveal.on("overviewshown", stopAudio);
       reveal.on("paused", stopAudio);
       syncCurrentSlide();
     })
     .catch((error) => {
+      log(`runtime init failed: ${error && error.message ? error.message : error}`);
       console.warn("slide audio runtime could not initialize", error);
     });
+
+  function createDebugConsole() {
+    const panel = document.createElement("div");
+    panel.id = "course-video-debug";
+    panel.style.position = "fixed";
+    panel.style.right = "16px";
+    panel.style.bottom = "16px";
+    panel.style.zIndex = "99999";
+    panel.style.width = "420px";
+    panel.style.maxWidth = "calc(100vw - 32px)";
+    panel.style.maxHeight = "32vh";
+    panel.style.overflow = "auto";
+    panel.style.padding = "10px 12px";
+    panel.style.borderRadius = "10px";
+    panel.style.background = "rgba(20, 24, 34, 0.88)";
+    panel.style.color = "#f8fafc";
+    panel.style.font = "12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    panel.style.boxShadow = "0 12px 32px rgba(0, 0, 0, 0.3)";
+    panel.style.whiteSpace = "pre-wrap";
+    panel.style.wordBreak = "break-word";
+    panel.innerHTML = "<strong>course-video debug</strong>";
+    document.body.appendChild(panel);
+    return panel;
+  }
+
+  function log(message) {
+    console.log("[course-video]", message);
+    const line = document.createElement("div");
+    line.textContent = `${new Date().toLocaleTimeString()} ${message}`;
+    debugConsole.appendChild(line);
+    while (debugConsole.childElementCount > 18) {
+      debugConsole.removeChild(debugConsole.children[1]);
+    }
+    debugConsole.scrollTop = debugConsole.scrollHeight;
+  }
+
+  function configureTitleSlideHold() {
+    const titleSlide = document.getElementById("title-slide");
+    if (!titleSlide) {
+      log("title slide missing");
+      return;
+    }
+    titleSlide.setAttribute("data-autoslide", String(TITLE_SLIDE_HOLD_MS));
+    log(`title slide hold: ${TITLE_SLIDE_HOLD_MS}ms`);
+  }
 });
 """

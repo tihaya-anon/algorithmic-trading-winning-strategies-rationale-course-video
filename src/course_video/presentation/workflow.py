@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -36,6 +37,10 @@ def build_presentation(
     run_quarto_render(
         rendered_qmd=rendered_qmd,
         output_html=output_html,
+    )
+    copy_presentation_support_files(
+        source_section_dir=section_target.source_file.parent,
+        output_dir=output_dir,
     )
     inject_audio_runtime(output_html=output_html, runtime_tag=runtime_tag)
 
@@ -88,6 +93,15 @@ def run_quarto_render(
 
 def relative_posix_path(from_dir: Path, to_path: Path) -> str:
     return Path(os.path.relpath(to_path, start=from_dir)).as_posix()
+
+
+def copy_presentation_support_files(*, source_section_dir: Path, output_dir: Path) -> None:
+    figures_dir = source_section_dir / "figures"
+    if figures_dir.is_dir():
+        destination = output_dir / "figures"
+        if destination.exists():
+            shutil.rmtree(destination)
+        shutil.copytree(figures_dir, destination)
 
 
 def inject_audio_runtime(*, output_html: Path, runtime_tag: str) -> None:
