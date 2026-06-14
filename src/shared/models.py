@@ -11,6 +11,7 @@ class SlideNotes:
     slide_id: str
     text: str
     notes_hash: str
+    is_title: bool = False
 
 
 @dataclass(frozen=True)

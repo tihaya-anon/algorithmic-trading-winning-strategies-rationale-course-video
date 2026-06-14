@@ -150,6 +150,10 @@ window.addEventListener("DOMContentLoaded", () => {
     .then((manifest) => {
       slideManifest = Array.isArray(manifest.slides) ? manifest.slides : [];
       contentSlides = Array.from(document.querySelectorAll(".reveal .slides section.slide.level2"));
+      const titleSlide = document.getElementById("title-slide");
+      if (titleSlide && slideManifest.length > contentSlides.length) {
+        contentSlides = [titleSlide, ...contentSlides];
+      }
       log(`manifest loaded: ${slideManifest.length} slides`);
       log(`content slides found: ${contentSlides.length}`);
       reveal.on("slidechanged", (event) => syncCurrentSlide(event.currentSlide));
