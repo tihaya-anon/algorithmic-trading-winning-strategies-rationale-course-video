@@ -20,6 +20,7 @@ def compose_section_video(
     segments_dir.mkdir(parents=True, exist_ok=True)
 
     title_segment = segments_dir / "slide-000.mp4"
+    ensure_exists(frames_dir / "slide-000.png", "recording title frame")
     create_still_video_segment(
         image_path=frames_dir / "slide-000.png",
         audio_path=None,
@@ -34,6 +35,8 @@ def compose_section_video(
         image_path = frames_dir / f"slide-{index:03d}.png"
         audio_path = manifest_path.parent / str(slide["audio"])
         output_path = segments_dir / f"slide-{index:03d}.mp4"
+        ensure_exists(image_path, f"recording frame for slide {index}")
+        ensure_exists(audio_path, f"audio for slide {index}")
         create_still_video_segment(
             image_path=image_path,
             audio_path=audio_path,
@@ -68,6 +71,11 @@ def compose_section_video(
         check=True,
     )
     return output_video
+
+
+def ensure_exists(path: Path, label: str) -> None:
+    if not path.is_file():
+        raise FileNotFoundError(f"missing {label}: {path}")
 
 
 def create_still_video_segment(

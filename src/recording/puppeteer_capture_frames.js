@@ -39,6 +39,12 @@ async function main() {
     });
     console.log(`slides ${slideCount}`);
 
+    await page.screenshot({
+      path: path.join(config.frames_dir, "slide-000.png"),
+      type: "png",
+    });
+    console.log("captured slide 0");
+
     for (let index = 0; index < slideCount; index += 1) {
       await page.evaluate((slideIndex) => {
         window.Reveal.slide(slideIndex + 1, 0);
