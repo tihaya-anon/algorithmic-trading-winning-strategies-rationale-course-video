@@ -4,7 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from rich.live import Live
 from rich.progress import BarColumn, Progress, SpinnerColumn, TaskID, TextColumn, TimeElapsedColumn
+from rich.table import Table
 
 from shared import (
     BuildOptions,
@@ -85,25 +87,39 @@ def run_pipeline(*, repository_paths: RepositoryPaths, options: BuildOptions) ->
         raise CliError("no video-lesson-slides.qmd files found for the requested section")
 
     failures = 0
+    status = NarrationStatus.from_options(options)
     with create_progress() as progress:
         task_id = progress.add_task("sections", total=len(section_targets), current_section="waiting", current_slide="")
-        for section_target in section_targets:
-            section_label = str(section_target.source_file.relative_to(repository_paths.illustration_dir))
-            progress.update(task_id, current_section=section_label, current_slide="preparing")
-            try:
-                process_section(
-                    section_target=section_target,
-                    repository_paths=repository_paths,
-                    options=options,
-                    progress=progress,
-                    task_id=task_id,
-                )
-            except Exception as exc:
-                failures += 1
-                rel = section_target.source_file.relative_to(repository_paths.illustration_dir)
-                cli_console.print(f"[bold red]failed[/bold red] {rel}: {exc}")
-            finally:
-                progress.advance(task_id)
+        with Live(build_status_table(status), console=cli_console, refresh_per_second=4) as live:
+            for section_target in section_targets:
+                section_label = str(section_target.source_file.relative_to(repository_paths.illustration_dir))
+                status.section_path = section_label
+                status.slide_label = "preparing"
+                status.state = "running"
+                progress.update(task_id, current_section=section_label, current_slide="preparing")
+                live.update(build_status_table(status))
+                try:
+                    process_section(
+                        section_target=section_target,
+                        repository_paths=repository_paths,
+                        options=options,
+                        progress=progress,
+                        task_id=task_id,
+                        status=status,
+                        live=live,
+                    )
+                except Exception as exc:
+                    failures += 1
+                    rel = section_target.source_file.relative_to(repository_paths.illustration_dir)
+                    status.state = "failed"
+                    status.slide_label = str(exc)
+                    live.update(build_status_table(status))
+                    cli_console.print(f"[bold red]failed[/bold red] {rel}: {exc}")
+                finally:
+                    progress.advance(task_id)
+            status.state = "done" if failures == 0 else "failed"
+            status.slide_label = "all sections completed" if failures == 0 else f"{failures} section(s) failed"
+            live.update(build_status_table(status))
 
     if failures:
         cli_console.print(f"[bold red]{failures} section(s) failed[/bold red]")
@@ -117,9 +133,13 @@ def process_section(
     options: BuildOptions,
     progress: Progress,
     task_id: TaskID,
+    status: "NarrationStatus",
+    live: Live,
 ) -> None:
     if options.check:
         progress.update(task_id, current_slide="validating outputs")
+        status.slide_label = "validating outputs"
+        live.update(build_status_table(status))
         check_narration_outputs(section_target=section_target, options=options)
         log_success("checked", section_target.source_file, repository_paths.illustration_dir)
         return
@@ -134,8 +154,12 @@ def process_section(
             slide=slide,
             slide_index=index,
             total_slides=total,
+            status=status,
+            live=live,
         ),
     )
+    status.slide_label = "writing outputs"
+    live.update(build_status_table(status))
     log_success("built", section_target.source_file, repository_paths.illustration_dir)
 
 
@@ -159,13 +183,67 @@ def update_slide_progress(
     slide: SlideNotes,
     slide_index: int,
     total_slides: int,
+    status: "NarrationStatus",
+    live: Live,
 ) -> None:
-    progress.update(task_id, current_slide=f"slide {slide_index}/{total_slides}: {slide.heading}")
+    slide_label = f"slide {slide_index}/{total_slides}"
+    progress.update(task_id, current_slide=f"{slide_label}: {slide.heading}")
+    status.slide_label = slide_label
+    status.slide_heading = slide.heading
+    live.update(build_status_table(status))
 
 
 def log_success(action: str, source_file: Path, illustration_dir: Path) -> None:
     rel = source_file.relative_to(illustration_dir)
     cli_console.print(f"[bold green]{action}[/bold green] {rel}")
+
+
+class NarrationStatus:
+    def __init__(
+        self,
+        *,
+        mode: str,
+        engine: str,
+        audio_format: str,
+        section_path: str,
+        slide_label: str,
+        slide_heading: str,
+        state: str,
+    ) -> None:
+        self.mode = mode
+        self.engine = engine
+        self.audio_format = audio_format
+        self.section_path = section_path
+        self.slide_label = slide_label
+        self.slide_heading = slide_heading
+        self.state = state
+
+    @classmethod
+    def from_options(cls, options: BuildOptions) -> "NarrationStatus":
+        mode = "check" if options.check else "build"
+        return cls(
+            mode=mode,
+            engine=options.engine,
+            audio_format=options.audio_format,
+            section_path="waiting",
+            slide_label="waiting",
+            slide_heading="",
+            state="idle",
+        )
+
+
+def build_status_table(status: NarrationStatus) -> Table:
+    table = Table(title="Narration Run", expand=True)
+    table.add_column("Field", style="cyan", no_wrap=True)
+    table.add_column("Value", overflow="fold")
+    table.add_row("state", status.state)
+    table.add_row("mode", status.mode)
+    table.add_row("engine", status.engine)
+    table.add_row("format", status.audio_format)
+    table.add_row("section", status.section_path)
+    table.add_row("slide", status.slide_label)
+    table.add_row("heading", status.slide_heading or "-")
+    return table
 
 
 if __name__ == "__main__":
