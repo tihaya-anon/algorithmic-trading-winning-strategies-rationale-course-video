@@ -10,8 +10,14 @@ def runtime_filename() -> str:
 def runtime_source() -> str:
     return """const runtimeScript = document.currentScript;
 const TITLE_SLIDE_HOLD_MS = 2500;
+const runtimeParams = new URLSearchParams(window.location.search);
+const recordingMode = runtimeParams.has("record");
 
 window.addEventListener("DOMContentLoaded", () => {
+  if (recordingMode) {
+    return;
+  }
+
   const reveal = window.Reveal;
   const debugConsole = createDebugConsole();
   log("runtime boot");

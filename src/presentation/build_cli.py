@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from shared import CliError, build_section_target, cli_console, resolve_repository_paths, resolve_section_file
+from shared import CliError, build_section_target, cli_console, log_app, log_error, resolve_repository_paths, resolve_section_file
 
 from . import build_presentation
 
@@ -14,8 +14,13 @@ def main() -> None:
     try:
         typer.run(build_command)
     except CliError as exc:
+        log_error("presentation-build", str(exc))
         cli_console.print(f"[bold red]presentation-build failed:[/bold red] {exc}")
         raise SystemExit(1) from exc
+    except Exception as exc:
+        log_error("presentation-build", repr(exc))
+        cli_console.print(f"[bold red]presentation-build crashed:[/bold red] {exc}")
+        raise
 
 
 def build_command(
@@ -45,6 +50,7 @@ def build_command(
         section_target=section_target,
         repository_paths=repository_paths,
     )
+    log_app("presentation-build", f"built {output_html}")
     cli_console.print(f"[bold green]built[/bold green] {output_html}")
 
 

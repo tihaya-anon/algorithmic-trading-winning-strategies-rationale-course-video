@@ -1,4 +1,4 @@
-from .cli import CliError, cli_console
+from .cli import APP_LOG_PATH, CliError, ERROR_LOG_PATH, cli_console, log_app, log_error
 from .config import (
     DEFAULT_FORMAT,
     DEFAULT_MODEL,
@@ -8,6 +8,7 @@ from .config import (
     NOTES_BLOCK_START,
     BLOCK_END,
     PRESENTATION_RUNTIME_NAME,
+    RECORDING_TITLE_HOLD_MS,
     SCHEMA,
     VIDEO_AUTO_SLIDE_FALLBACK_MS,
 )

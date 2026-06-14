@@ -21,6 +21,8 @@ from shared import (
     build_section_target,
     cli_console,
     discover_section_targets,
+    log_app,
+    log_error,
     resolve_repository_paths,
     validate_build_options,
 )
@@ -32,8 +34,13 @@ def main() -> None:
     try:
         typer.run(build_command)
     except CliError as exc:
+        log_error("narration-build", str(exc))
         cli_console.print(f"[bold red]narration-build failed:[/bold red] {exc}")
         raise SystemExit(1) from exc
+    except Exception as exc:
+        log_error("narration-build", repr(exc))
+        cli_console.print(f"[bold red]narration-build crashed:[/bold red] {exc}")
+        raise
 
 
 def build_command(
@@ -114,6 +121,7 @@ def run_pipeline(*, repository_paths: RepositoryPaths, options: BuildOptions) ->
                     status.state = "failed"
                     status.slide_label = str(exc)
                     live.update(build_status_table(status))
+                    log_error("narration-build", f"{rel}: {exc}")
                     cli_console.print(f"[bold red]failed[/bold red] {rel}: {exc}")
                 finally:
                     progress.advance(task_id)
@@ -122,7 +130,10 @@ def run_pipeline(*, repository_paths: RepositoryPaths, options: BuildOptions) ->
             live.update(build_status_table(status))
 
     if failures:
+        log_error("narration-build", f"{failures} section(s) failed")
         cli_console.print(f"[bold red]{failures} section(s) failed[/bold red]")
+    else:
+        log_app("narration-build", "all sections completed")
     return failures
 
 
@@ -195,6 +206,7 @@ def update_slide_progress(
 
 def log_success(action: str, source_file: Path, illustration_dir: Path) -> None:
     rel = source_file.relative_to(illustration_dir)
+    log_app("narration-build", f"{action} {rel}")
     cli_console.print(f"[bold green]{action}[/bold green] {rel}")
 
 

@@ -9,15 +9,20 @@ import typer
 
 from presentation import build_presentation
 from recording import PresentationServer, build_presentation_url, load_manifest_total_duration_ms
-from shared import CliError, build_section_target, cli_console, resolve_repository_paths, resolve_section_file
+from shared import CliError, build_section_target, cli_console, log_app, log_error, resolve_repository_paths, resolve_section_file
 
 
 def main() -> None:
     try:
         typer.run(serve_command)
     except CliError as exc:
+        log_error("presentation-serve", str(exc))
         cli_console.print(f"[bold red]presentation-serve failed:[/bold red] {exc}")
         raise SystemExit(1) from exc
+    except Exception as exc:
+        log_error("presentation-serve", repr(exc))
+        cli_console.print(f"[bold red]presentation-serve crashed:[/bold red] {exc}")
+        raise
 
 
 def serve_command(
@@ -60,6 +65,8 @@ def serve_command(
     )
 
     launch_browser(browser=browser, url=url)
+    log_app("presentation-serve", f"serving {url}")
+    log_app("presentation-serve", f"runtime {round(total_duration_ms / 1000, 1)}s")
     cli_console.print(f"[bold green]serving[/bold green] {url}")
     cli_console.print(f"[bold green]runtime[/bold green] {round(total_duration_ms / 1000, 1)}s")
     cli_console.print("[bold yellow]stop[/bold yellow] Ctrl-C")
