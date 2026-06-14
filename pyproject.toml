@@ -10,9 +10,9 @@ dependencies = [
 ]
 
 [project.scripts]
-build-slide-narration = "course_video.cli:main"
-build-slide-presentation = "course_video.presentation_cli:main"
-serve-slide-presentation = "course_video.recording_cli:main"
+narration-build = "course_video.cli:main"
+presentation-build = "course_video.presentation_cli:main"
+presentation-serve = "course_video.recording_cli:main"
 
 [build-system]
 requires = ["hatchling"]

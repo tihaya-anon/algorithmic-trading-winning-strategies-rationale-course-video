@@ -90,6 +90,15 @@ body {
   color: #6b7280;
 }
 
+.reveal .controls,
+.reveal .progress,
+.reveal .slide-number,
+.reveal .slide-menu-button,
+.reveal .slide-menu-wrapper,
+.reveal .slide-menu-overlay {
+  display: none !important;
+}
+
 .reveal .code-copy-outer-scaffold {
   display: flex;
   justify-content: center;

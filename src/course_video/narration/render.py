@@ -49,6 +49,9 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
     in_revealjs = False
     inserted_auto_slide = False
     inserted_stoppable = False
+    inserted_controls = False
+    inserted_progress = False
+    inserted_slide_number = False
     reveal_indent = ""
     reveal_option_indent = ""
 
@@ -66,6 +69,12 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
                 output_lines.append(f"{reveal_indent}  auto-slide: {VIDEO_AUTO_SLIDE_FALLBACK_MS}")
             if in_revealjs and not inserted_stoppable:
                 output_lines.append(f"{reveal_indent}  auto-slide-stoppable: false")
+            if in_revealjs and not inserted_controls:
+                output_lines.append(f"{reveal_indent}  controls: false")
+            if in_revealjs and not inserted_progress:
+                output_lines.append(f"{reveal_indent}  progress: false")
+            if in_revealjs and not inserted_slide_number:
+                output_lines.append(f"{reveal_indent}  slide-number: false")
             in_yaml = False
             in_revealjs = False
             output_lines.append(line)
@@ -79,13 +88,19 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
             continue
 
         if in_yaml and in_revealjs and stripped and line_indent <= len(reveal_indent) and not re.match(
-            rf"^{reveal_option_indent}(auto-slide|auto-slide-stoppable):",
+            rf"^{reveal_option_indent}(auto-slide|auto-slide-stoppable|controls|progress|slide-number):",
             line,
         ):
             if not inserted_auto_slide:
                 output_lines.append(f"{reveal_option_indent}auto-slide: {VIDEO_AUTO_SLIDE_FALLBACK_MS}")
             if not inserted_stoppable:
                 output_lines.append(f"{reveal_option_indent}auto-slide-stoppable: false")
+            if not inserted_controls:
+                output_lines.append(f"{reveal_option_indent}controls: false")
+            if not inserted_progress:
+                output_lines.append(f"{reveal_option_indent}progress: false")
+            if not inserted_slide_number:
+                output_lines.append(f"{reveal_option_indent}slide-number: false")
             in_revealjs = False
 
         if in_yaml and in_revealjs and re.match(rf"^{reveal_option_indent}auto-slide:\s*", line):
@@ -98,6 +113,21 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
             inserted_stoppable = True
             continue
 
+        if in_yaml and in_revealjs and re.match(rf"^{reveal_option_indent}controls:\s*", line):
+            output_lines.append(f"{reveal_option_indent}controls: false")
+            inserted_controls = True
+            continue
+
+        if in_yaml and in_revealjs and re.match(rf"^{reveal_option_indent}progress:\s*", line):
+            output_lines.append(f"{reveal_option_indent}progress: false")
+            inserted_progress = True
+            continue
+
+        if in_yaml and in_revealjs and re.match(rf"^{reveal_option_indent}slide-number:\s*", line):
+            output_lines.append(f"{reveal_option_indent}slide-number: false")
+            inserted_slide_number = True
+            continue
+
         output_lines.append(line)
 
     if in_yaml and in_revealjs:
@@ -105,6 +135,12 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
             output_lines.append(f"{reveal_option_indent}auto-slide: {VIDEO_AUTO_SLIDE_FALLBACK_MS}")
         if not inserted_stoppable:
             output_lines.append(f"{reveal_option_indent}auto-slide-stoppable: false")
+        if not inserted_controls:
+            output_lines.append(f"{reveal_option_indent}controls: false")
+        if not inserted_progress:
+            output_lines.append(f"{reveal_option_indent}progress: false")
+        if not inserted_slide_number:
+            output_lines.append(f"{reveal_option_indent}slide-number: false")
 
     return output_lines
 
