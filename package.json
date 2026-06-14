@@ -1,0 +1,16 @@
+{
+  "name": "course-video",
+  "version": "1.0.0",
+  "description": "This repository owns narration generation and render-ready slide preparation for the course content in `../illustration`.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "puppeteer": "^24.43.1"
+  }
+}

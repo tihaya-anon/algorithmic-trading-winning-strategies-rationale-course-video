@@ -12,3 +12,6 @@ wheels/
 
 # Generated narration artifacts
 artifacts/
+
+node_modules/
+package-lock.json

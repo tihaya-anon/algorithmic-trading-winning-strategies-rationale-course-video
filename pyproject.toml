@@ -13,6 +13,7 @@ dependencies = [
 narration-build = "narration.cli:main"
 presentation-build = "presentation.build_cli:main"
 presentation-serve = "presentation.serve_cli:main"
+presentation-record = "recording.record_cli:main"
 
 [build-system]
 requires = ["hatchling"]
