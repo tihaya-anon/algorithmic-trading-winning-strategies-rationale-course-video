@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from course_video.constants import HEADING_RE, VIDEO_AUTO_SLIDE_FALLBACK_MS
-from course_video.models import RenderedSlideTiming
+from shared.config import HEADING_RE, VIDEO_AUTO_SLIDE_FALLBACK_MS
+from shared.models import RenderedSlideTiming
 
 
 def write_render_ready_slides(

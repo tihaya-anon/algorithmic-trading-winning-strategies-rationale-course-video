@@ -6,53 +6,31 @@ import time
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
-from .cli import (
-    CliError,
-    build_section_target,
-    resolve_path,
-    resolve_section_file,
-    validate_repository_paths,
-)
-from .models import RepositoryPaths
-from .presentation import build_presentation
-from .recording import PresentationServer, build_presentation_url, load_manifest_total_duration_ms
-
-console = Console(stderr=True)
+from presentation import build_presentation
+from recording import PresentationServer, build_presentation_url, load_manifest_total_duration_ms
+from shared import CliError, build_section_target, cli_console, resolve_repository_paths, resolve_section_file
 
 
 def main() -> None:
     try:
-        typer.run(serve_slide_presentation)
+        typer.run(serve_command)
     except CliError as exc:
-        console.print(f"[bold red]serve-slide-presentation failed:[/bold red] {exc}")
+        cli_console.print(f"[bold red]presentation-serve failed:[/bold red] {exc}")
         raise SystemExit(1) from exc
 
 
-def serve_slide_presentation(
+def serve_command(
     section: Path = typer.Option(
         ...,
         help="Section directory or video-lesson-slides.qmd path relative to the illustration repository.",
     ),
-    illustration_dir: Path = typer.Option(
-        Path("../illustration"),
-        help="Illustration repository path.",
-    ),
-    tts_dir: Path = typer.Option(
-        Path("../tts"),
-        help="Adjacent TTS repository path.",
-    ),
-    artifacts_dir: Path = typer.Option(
-        Path("artifacts"),
-        help="Narration artifact directory.",
-    ),
+    illustration_dir: Path = typer.Option(Path("../illustration"), help="Illustration repository path."),
+    tts_dir: Path = typer.Option(Path("../tts"), help="Adjacent TTS repository path."),
+    artifacts_dir: Path = typer.Option(Path("artifacts"), help="Narration artifact directory."),
     host: str = typer.Option("127.0.0.1", help="Bind address for the local presentation server."),
     port: int = typer.Option(8000, min=1, max=65535, help="Port for the local presentation server."),
-    browser: Path | None = typer.Option(
-        None,
-        help="Optional browser executable to launch against the local presentation URL.",
-    ),
+    browser: Path | None = typer.Option(None, help="Optional browser executable to launch against the local presentation URL."),
 ) -> None:
     repository_paths = resolve_repository_paths(
         illustration_dir=illustration_dir,
@@ -82,9 +60,9 @@ def serve_slide_presentation(
     )
 
     launch_browser(browser=browser, url=url)
-    console.print(f"[bold green]serving[/bold green] {url}")
-    console.print(f"[bold green]runtime[/bold green] {round(total_duration_ms / 1000, 1)}s")
-    console.print("[bold yellow]stop[/bold yellow] Ctrl-C")
+    cli_console.print(f"[bold green]serving[/bold green] {url}")
+    cli_console.print(f"[bold green]runtime[/bold green] {round(total_duration_ms / 1000, 1)}s")
+    cli_console.print("[bold yellow]stop[/bold yellow] Ctrl-C")
 
     with PresentationServer(root_dir=repository_paths.repo_root, host=host, port=port):
         try:
@@ -92,23 +70,6 @@ def serve_slide_presentation(
                 time.sleep(1)
         except KeyboardInterrupt:
             pass
-
-
-def resolve_repository_paths(
-    *,
-    illustration_dir: Path,
-    tts_dir: Path,
-    artifacts_dir: Path,
-) -> RepositoryPaths:
-    repo_root = Path(__file__).resolve().parents[2]
-    repository_paths = RepositoryPaths(
-        repo_root=repo_root,
-        illustration_dir=resolve_path(repo_root, illustration_dir),
-        tts_dir=resolve_path(repo_root, tts_dir),
-        artifacts_dir=resolve_path(repo_root, artifacts_dir),
-    )
-    validate_repository_paths(repository_paths)
-    return repository_paths
 
 
 def launch_browser(*, browser: Path | None, url: str) -> None:

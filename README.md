@@ -14,10 +14,12 @@ Generated outputs are organized by section slug under `artifacts/`.
 
 The code is organized by workflow boundary:
 
-- `src/course_video/narration/` owns slide-note extraction, TTS synthesis,
+- `src/narration/` owns slide-note extraction, TTS synthesis,
   manifest generation, and render-ready slide output.
-- `src/course_video/utils/` holds shared text helpers.
-- `src/course_video/models.py` defines shared pipeline data structures.
+- `src/presentation/` owns Reveal/Quarto presentation generation and playback.
+- `src/recording/` holds local presentation serving and recording helpers.
+- `src/shared/` holds shared CLI, config, path, and data-model logic.
+- `src/utils/` holds text helpers.
 
 ## Setup
 
@@ -34,26 +36,26 @@ The default paths assume this repository sits beside `../illustration` and
 Build narration and render-ready slides for all sections:
 
 ```bash
-uv run build-slide-narration
+uv run narration-build
 ```
 
 Build one section:
 
 ```bash
-uv run build-slide-narration \
+uv run narration-build \
   --section chapters/chapter-01/sections/01-the-importance-of-backtesting
 ```
 
 Validate generated outputs without calling TTS:
 
 ```bash
-uv run build-slide-narration --check
+uv run narration-build --check
 ```
 
 Force a section to regenerate even when matching outputs already exist:
 
 ```bash
-uv run build-slide-narration \
+uv run narration-build \
   --section chapters/chapter-01/sections/01-the-importance-of-backtesting \
   --rebuild
 ```
@@ -62,7 +64,7 @@ Use placeholder audio when you want to validate the pipeline without waiting on
 full TTS initialization:
 
 ```bash
-uv run build-slide-narration \
+uv run narration-build \
   --section chapters/chapter-01/sections/01-the-importance-of-backtesting \
   --engine placeholder
 ```

@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from course_video.constants import SCHEMA
-from course_video.models import SlideNotes
+from shared.config import SCHEMA
+from shared.models import SlideNotes
 
 
 def load_manifest(path: Path) -> dict[str, Any] | None:

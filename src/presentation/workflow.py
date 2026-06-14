@@ -5,8 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from course_video.models import RepositoryPaths, SectionTarget
-from course_video.presentation.runtime import runtime_filename, runtime_source
+from shared.models import RepositoryPaths, SectionTarget
+
+from .runtime import runtime_filename, runtime_source
 
 
 def build_presentation(
@@ -34,10 +35,7 @@ def build_presentation(
         manifest_path=manifest_path,
         runtime_path=runtime_path,
     )
-    run_quarto_render(
-        rendered_qmd=rendered_qmd,
-        output_html=output_html,
-    )
+    run_quarto_render(rendered_qmd=rendered_qmd, output_html=output_html)
     copy_presentation_support_files(
         source_section_dir=section_target.source_file.parent,
         output_dir=output_dir,
@@ -55,9 +53,7 @@ def build_runtime_tag(
 ) -> str:
     manifest_rel = relative_posix_path(output_dir, manifest_path)
     runtime_rel = relative_posix_path(output_dir, runtime_path)
-    return (
-        f'<script src="{runtime_rel}" data-manifest="{manifest_rel}"></script>\n'
-    )
+    return f'<script src="{runtime_rel}" data-manifest="{manifest_rel}"></script>\n'
 
 
 def run_quarto_render(
@@ -67,13 +63,12 @@ def run_quarto_render(
 ) -> None:
     output_html.parent.mkdir(parents=True, exist_ok=True)
     working_dir = rendered_qmd.parent
-    rendered_qmd_rel = Path(rendered_qmd.name)
     output_dir_rel = Path(os.path.relpath(output_html.parent, start=working_dir))
     subprocess.run(
         [
             "quarto",
             "render",
-            str(rendered_qmd_rel),
+            rendered_qmd.name,
             "--to",
             "revealjs",
             "--output",

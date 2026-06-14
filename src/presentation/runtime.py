@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from course_video.constants import PRESENTATION_RUNTIME_NAME
+from shared.config import PRESENTATION_RUNTIME_NAME
 
 
 def runtime_filename() -> str:

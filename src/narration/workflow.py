@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from course_video.models import BuildOptions, RepositoryPaths, SectionTarget, SlideNotes
-from course_video.narration.manifest import (
+from shared.models import BuildOptions, RepositoryPaths, SectionTarget, SlideNotes
+from utils import sha256_text
+
+from .manifest import (
     build_existing_manifest_index,
     build_manifest_document,
     build_manifest_slide,
@@ -13,10 +15,9 @@ from course_video.narration.manifest import (
     slide_changed,
     validate_manifest,
 )
-from course_video.narration.parser import extract_slides
-from course_video.narration.render import validate_rendered_slides, write_render_ready_slides
-from course_video.narration.tts_client import synthesize_slide
-from course_video.utils import sha256_text
+from .parser import extract_slides
+from .render import validate_rendered_slides, write_render_ready_slides
+from .tts_client import synthesize_slide
 
 SlideProgressCallback = Callable[[SlideNotes, int, int], None]
 
