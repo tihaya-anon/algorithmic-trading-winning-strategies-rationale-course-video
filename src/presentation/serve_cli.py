@@ -9,7 +9,7 @@ import typer
 
 from presentation import build_presentation
 from recording import PresentationServer, build_presentation_url, load_manifest_total_duration_ms
-from shared import CliError, build_section_target, cli_console, log_app, log_error, resolve_repository_paths, resolve_section_file
+from shared import CliError, cli_console, discover_section_targets, log_app, log_error, resolve_repository_paths
 
 
 def main() -> None:
@@ -26,8 +26,8 @@ def main() -> None:
 
 
 def serve_command(
-    section: Path = typer.Option(
-        ...,
+    section: Path | None = typer.Option(
+        None,
         help="Section directory or video-lesson-slides.qmd path relative to the illustration repository.",
     ),
     illustration_dir: Path = typer.Option(Path("../illustration"), help="Illustration repository path."),
@@ -42,33 +42,34 @@ def serve_command(
         tts_dir=tts_dir,
         artifacts_dir=artifacts_dir,
     )
-    source_file = resolve_section_file(repository_paths.illustration_dir, section)
-    if not source_file.is_file():
-        raise CliError(f"section file not found: {source_file}")
+    section_targets = discover_section_targets(repository_paths, section)
+    if not section_targets:
+        raise CliError("no video-lesson-slides.qmd files found for the requested section")
+    if browser is not None and len(section_targets) != 1:
+        raise CliError("--browser requires exactly one section; pass --section when launching a browser")
 
-    section_target = build_section_target(
-        repository_paths.illustration_dir,
-        repository_paths.artifacts_dir,
-        source_file,
-    )
-    output_html = build_presentation(
-        section_target=section_target,
-        repository_paths=repository_paths,
-    )
-    manifest_path = section_target.output_dir / "manifest.json"
-    total_duration_ms = load_manifest_total_duration_ms(manifest_path)
-    url = build_presentation_url(
-        root_dir=repository_paths.repo_root,
-        html_path=output_html,
-        host=host,
-        port=port,
-    )
+    served_urls: list[str] = []
+    for section_target in section_targets:
+        output_html = build_presentation(
+            section_target=section_target,
+            repository_paths=repository_paths,
+        )
+        manifest_path = section_target.output_dir / "manifest.json"
+        total_duration_ms = load_manifest_total_duration_ms(manifest_path)
+        url = build_presentation_url(
+            root_dir=repository_paths.repo_root,
+            html_path=output_html,
+            host=host,
+            port=port,
+        )
+        served_urls.append(url)
+        log_app("presentation-serve", f"serving {url}")
+        log_app("presentation-serve", f"runtime {round(total_duration_ms / 1000, 1)}s")
+        cli_console.print(f"[bold green]serving[/bold green] {url}")
+        cli_console.print(f"[bold green]runtime[/bold green] {round(total_duration_ms / 1000, 1)}s")
 
-    launch_browser(browser=browser, url=url)
-    log_app("presentation-serve", f"serving {url}")
-    log_app("presentation-serve", f"runtime {round(total_duration_ms / 1000, 1)}s")
-    cli_console.print(f"[bold green]serving[/bold green] {url}")
-    cli_console.print(f"[bold green]runtime[/bold green] {round(total_duration_ms / 1000, 1)}s")
+    if browser is not None:
+        launch_browser(browser=browser, url=served_urls[0])
     cli_console.print("[bold yellow]stop[/bold yellow] Ctrl-C")
 
     with PresentationServer(root_dir=repository_paths.repo_root, host=host, port=port):

@@ -20,6 +20,7 @@ from .render import validate_rendered_slides, write_render_ready_slides
 from .tts_client import synthesize_slide
 
 SlideProgressCallback = Callable[[SlideNotes, int, int], None]
+NARRATION_DIRNAME = "narration"
 
 
 def build_narration(
@@ -33,7 +34,9 @@ def build_narration(
     source_hash = sha256_text(section_target.source_file.read_text(encoding="utf-8"))
     manifest_path = section_target.output_dir / "manifest.json"
     rendered_slides_path = section_target.output_dir / "video-lesson-slides.auto.qmd"
+    narration_dir = section_target.output_dir / NARRATION_DIRNAME
     existing_manifest = load_manifest(manifest_path)
+    narration_dir.mkdir(parents=True, exist_ok=True)
 
     manifest = build_manifest_for_section(
         slides=slides,
@@ -41,7 +44,8 @@ def build_narration(
         existing_manifest=existing_manifest,
         options=options,
         tts_dir=repository_paths.tts_dir,
-        output_dir=section_target.output_dir,
+        output_dir=narration_dir,
+        manifest_dir=section_target.output_dir,
         source_name=section_target.source_file.name,
         on_slide_start=on_slide_start,
     )
@@ -89,6 +93,7 @@ def build_manifest_for_section(
     options: BuildOptions,
     tts_dir: Path,
     output_dir: Path,
+    manifest_dir: Path,
     source_name: str,
     on_slide_start: SlideProgressCallback | None,
 ) -> dict[str, Any]:
@@ -105,6 +110,7 @@ def build_manifest_for_section(
             options=options,
             tts_dir=tts_dir,
             output_dir=output_dir,
+            manifest_dir=manifest_dir,
         )
         manifest_slides.append(manifest_slide)
 
@@ -126,9 +132,15 @@ def build_or_reuse_manifest_slide(
     options: BuildOptions,
     tts_dir: Path,
     output_dir: Path,
+    manifest_dir: Path,
 ) -> dict[str, Any]:
     audio_name = f"slide-{slide.index:03d}.{options.audio_format}"
     audio_path = output_dir / audio_name
+    migrate_existing_audio(
+        previous=previous,
+        manifest_dir=manifest_dir,
+        output_path=audio_path,
+    )
     should_regenerate = options.rebuild or not audio_path.is_file() or slide_changed(
         slide=slide,
         previous=previous,
@@ -153,8 +165,37 @@ def build_or_reuse_manifest_slide(
 
     return build_manifest_slide(
         slide=slide,
-        audio_name=audio_name,
+        audio_name=f"{NARRATION_DIRNAME}/{audio_name}",
         duration_ms=duration_ms,
         padding_ms=options.padding_ms,
         engine=engine_used,
     )
+
+
+def migrate_existing_audio(
+    *,
+    previous: dict[str, Any] | None,
+    manifest_dir: Path,
+    output_path: Path,
+) -> None:
+    previous_audio_path = resolve_previous_audio_path(previous=previous, manifest_dir=manifest_dir)
+    if previous_audio_path is None or previous_audio_path == output_path or output_path.exists():
+        return
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    previous_audio_path.replace(output_path)
+
+
+def resolve_previous_audio_path(
+    *,
+    previous: dict[str, Any] | None,
+    manifest_dir: Path,
+) -> Path | None:
+    if previous is None:
+        return None
+    previous_audio_rel = previous.get("audio")
+    if not isinstance(previous_audio_rel, str) or not previous_audio_rel:
+        return None
+    previous_audio_path = manifest_dir / previous_audio_rel
+    if not previous_audio_path.is_file():
+        return None
+    return previous_audio_path

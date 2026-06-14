@@ -5,9 +5,9 @@ from pathlib import Path
 
 import typer
 
-from shared import CliError, build_section_target, cli_console, log_app, log_error, resolve_repository_paths, resolve_section_file
+from shared import CliError, cli_console, discover_section_targets, log_app, log_error, resolve_repository_paths
 
-from . import build_presentation
+from . import build_presentation, build_presentation_pdf
 
 
 def main() -> None:
@@ -24,34 +24,50 @@ def main() -> None:
 
 
 def build_command(
-    section: Path = typer.Option(
-        ...,
+    section: Path | None = typer.Option(
+        None,
         help="Section directory or video-lesson-slides.qmd path relative to the illustration repository.",
     ),
     illustration_dir: Path = typer.Option(Path("../illustration"), help="Illustration repository path."),
     tts_dir: Path = typer.Option(Path("../tts"), help="Adjacent TTS repository path."),
     artifacts_dir: Path = typer.Option(Path("artifacts"), help="Narration artifact directory."),
+    export_pdf: bool = typer.Option(False, "--pdf", help="Also export a PDF via Puppeteer print mode."),
+    node_binary: Path = typer.Option(Path("node"), help="Node executable used for PDF export."),
+    browser_executable: Path | None = typer.Option(None, help="Browser executable for PDF export."),
+    puppeteer_module_path: Path | None = typer.Option(None, help="Optional Puppeteer module path for PDF export."),
+    headless: bool = typer.Option(True, help="Run browser in headless mode for PDF export."),
+    viewport_width: int = typer.Option(1600, min=1, help="Viewport width for PDF export."),
+    viewport_height: int = typer.Option(900, min=1, help="Viewport height for PDF export."),
 ) -> None:
     repository_paths = resolve_repository_paths(
         illustration_dir=illustration_dir,
         tts_dir=tts_dir,
         artifacts_dir=artifacts_dir,
     )
-    source_file = resolve_section_file(repository_paths.illustration_dir, section)
-    if not source_file.is_file():
-        raise CliError(f"section file not found: {source_file}")
+    section_targets = discover_section_targets(repository_paths, section)
+    if not section_targets:
+        raise CliError("no video-lesson-slides.qmd files found for the requested section")
 
-    section_target = build_section_target(
-        repository_paths.illustration_dir,
-        repository_paths.artifacts_dir,
-        source_file,
-    )
-    output_html = build_presentation(
-        section_target=section_target,
-        repository_paths=repository_paths,
-    )
-    log_app("presentation-build", f"built {output_html}")
-    cli_console.print(f"[bold green]built[/bold green] {output_html}")
+    for section_target in section_targets:
+        output_html = build_presentation(
+            section_target=section_target,
+            repository_paths=repository_paths,
+        )
+        log_app("presentation-build", f"built {output_html}")
+        cli_console.print(f"[bold green]built[/bold green] {output_html}")
+        if export_pdf:
+            output_pdf = build_presentation_pdf(
+                section_target=section_target,
+                repository_paths=repository_paths,
+                node_binary=node_binary,
+                browser_executable=browser_executable,
+                puppeteer_module_path=puppeteer_module_path,
+                headless=headless,
+                viewport_width=viewport_width,
+                viewport_height=viewport_height,
+            )
+            log_app("presentation-build", f"built {output_pdf}")
+            cli_console.print(f"[bold green]built[/bold green] {output_pdf}")
 
 
 if __name__ == "__main__":

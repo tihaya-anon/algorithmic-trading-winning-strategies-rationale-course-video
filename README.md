@@ -69,6 +69,31 @@ uv run narration-build \
   --engine placeholder
 ```
 
+Build the reveal presentation HTML:
+
+```bash
+uv run presentation-build \
+  --section chapters/chapter-01/sections/01-the-importance-of-backtesting
+```
+
+Build all presentations when `--section` is omitted:
+
+```bash
+uv run presentation-build
+```
+
+Serve all generated presentations from one local server:
+
+```bash
+uv run presentation-serve
+```
+
+Record all sections when `--section` is omitted:
+
+```bash
+uv run presentation-record
+```
+
 The command reads from `../illustration` by default and writes generated files
 to:
 
@@ -77,6 +102,7 @@ artifacts/
   chapter-01/
     01-the-importance-of-backtesting/
       manifest.json
+      narration/
+        slide-001.mp3
       video-lesson-slides.auto.qmd
-      slide-001.mp3
 ```

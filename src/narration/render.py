@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -17,7 +18,11 @@ def write_render_ready_slides(
     manifest: dict[str, Any],
 ) -> None:
     source_lines = source_file.read_text(encoding="utf-8").splitlines()
-    source_lines = inject_video_front_matter_settings(source_lines)
+    source_lines = inject_video_front_matter_settings(
+        source_lines,
+        source_dir=source_file.parent,
+        rendered_dir=rendered_file.parent,
+    )
     timings_by_index = {
         int(item["index"]): RenderedSlideTiming(
             index=int(item["index"]),
@@ -43,10 +48,16 @@ def write_render_ready_slides(
     rendered_file.write_text("\n".join(output_lines) + "\n", encoding="utf-8")
 
 
-def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
+def inject_video_front_matter_settings(
+    source_lines: list[str],
+    *,
+    source_dir: Path,
+    rendered_dir: Path,
+) -> list[str]:
     output_lines: list[str] = []
     in_yaml = False
     in_revealjs = False
+    yaml_section: str | None = None
     inserted_auto_slide = False
     inserted_stoppable = False
     inserted_controls = False
@@ -77,8 +88,14 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
                 output_lines.append(f"{reveal_indent}  slide-number: false")
             in_yaml = False
             in_revealjs = False
+            yaml_section = None
             output_lines.append(line)
             continue
+
+        if in_yaml:
+            section_match = re.match(r"^([A-Za-z0-9_-]+):\s*$", line)
+            if section_match and line_indent == 0:
+                yaml_section = section_match.group(1)
 
         if in_yaml and re.match(r"^\s*revealjs:\s*$", line):
             in_revealjs = True
@@ -128,6 +145,19 @@ def inject_video_front_matter_settings(source_lines: list[str]) -> list[str]:
             inserted_slide_number = True
             continue
 
+        if in_yaml:
+            rewritten_line = rewrite_front_matter_asset_path(
+                line=line,
+                yaml_section=yaml_section,
+                in_revealjs=in_revealjs,
+                reveal_option_indent=reveal_option_indent,
+                source_dir=source_dir,
+                rendered_dir=rendered_dir,
+            )
+            if rewritten_line != line:
+                output_lines.append(rewritten_line)
+                continue
+
         output_lines.append(line)
 
     if in_yaml and in_revealjs:
@@ -152,6 +182,56 @@ def with_autoslide_attribute(line: str, autoslide_ms: int) -> str:
             return re.sub(r'data-autoslide="\d+"', autoslide_attr, line)
         return re.sub(r"\}\s*$", f" {autoslide_attr}" + "}", line)
     return f'{line} {{{autoslide_attr}}}'
+
+
+def rewrite_front_matter_asset_path(
+    *,
+    line: str,
+    yaml_section: str | None,
+    in_revealjs: bool,
+    reveal_option_indent: str,
+    source_dir: Path,
+    rendered_dir: Path,
+) -> str:
+    if in_revealjs:
+        css_match = re.match(rf"^({re.escape(reveal_option_indent)}css:\s+)(.+?)\s*$", line)
+        if css_match:
+            return css_match.group(1) + relocate_relative_path(
+                path_text=css_match.group(2),
+                source_dir=source_dir,
+                rendered_dir=rendered_dir,
+            )
+
+    if yaml_section not in {"filters", "include-before-body", "include-after-body", "include-in-header"}:
+        return line
+
+    list_item_match = re.match(r"^(\s*-\s+)(.+?)\s*$", line)
+    if list_item_match:
+        return list_item_match.group(1) + relocate_relative_path(
+            path_text=list_item_match.group(2),
+            source_dir=source_dir,
+            rendered_dir=rendered_dir,
+        )
+
+    return line
+
+
+def relocate_relative_path(*, path_text: str, source_dir: Path, rendered_dir: Path) -> str:
+    stripped = path_text.strip()
+    if not is_relocatable_relative_path(stripped):
+        return path_text
+
+    resolved_source_path = (source_dir / stripped).resolve()
+    resolved_rendered_dir = rendered_dir.resolve()
+    return Path(os.path.relpath(resolved_source_path, start=resolved_rendered_dir)).as_posix()
+
+
+def is_relocatable_relative_path(path_text: str) -> bool:
+    if not path_text or path_text.startswith(("/", "http://", "https://")):
+        return False
+    if path_text.startswith(("'", '"', "{", "[")):
+        return False
+    return "/" in path_text or path_text.startswith(".")
 
 
 def validate_rendered_slides(

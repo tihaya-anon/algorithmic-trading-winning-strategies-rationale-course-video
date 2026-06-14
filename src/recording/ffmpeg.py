@@ -48,7 +48,7 @@ def compose_section_video(
 
     concat_file = output_dir / "segments.txt"
     concat_file.write_text(
-        "\n".join(f"file '{segment_path.name}'" for segment_path in segment_paths) + "\n",
+        "\n".join(f"file '{segment_path.resolve().as_posix()}'" for segment_path in segment_paths) + "\n",
         encoding="utf-8",
     )
 
@@ -63,11 +63,20 @@ def compose_section_video(
             "0",
             "-i",
             str(concat_file),
-            "-c",
-            "copy",
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
             str(output_video),
         ],
-        cwd=segments_dir,
         check=True,
     )
     return output_video
@@ -95,6 +104,10 @@ def create_still_video_segment(
                 "1",
                 "-i",
                 str(image_path),
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=channel_layout=stereo:sample_rate=44100",
                 "-t",
                 f"{duration_seconds:.3f}",
                 "-vf",
@@ -103,6 +116,11 @@ def create_still_video_segment(
                 "libx264",
                 "-pix_fmt",
                 "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
                 str(output_path),
             ],
             check=True,

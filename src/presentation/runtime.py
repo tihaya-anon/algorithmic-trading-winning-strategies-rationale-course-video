@@ -9,7 +9,6 @@ def runtime_filename() -> str:
 
 def runtime_source() -> str:
     return """const runtimeScript = document.currentScript;
-const TITLE_SLIDE_HOLD_MS = 2500;
 const runtimeParams = new URLSearchParams(window.location.search);
 const recordingMode = runtimeParams.has("record");
 
@@ -38,8 +37,6 @@ window.addEventListener("DOMContentLoaded", () => {
   }
   const manifestBaseUrl = new URL(manifestUrl, window.location.href);
   log(`manifest URL: ${manifestBaseUrl.href}`);
-  configureTitleSlideHold();
-
   let slideManifest = [];
   let contentSlides = [];
   let currentAudio = null;
@@ -154,6 +151,7 @@ window.addEventListener("DOMContentLoaded", () => {
       if (titleSlide && slideManifest.length > contentSlides.length) {
         contentSlides = [titleSlide, ...contentSlides];
       }
+      configureTitleSlideHold(slideManifest);
       log(`manifest loaded: ${slideManifest.length} slides`);
       log(`content slides found: ${contentSlides.length}`);
       reveal.on("slidechanged", (event) => syncCurrentSlide(event.currentSlide));
@@ -201,14 +199,20 @@ window.addEventListener("DOMContentLoaded", () => {
     debugConsole.scrollTop = debugConsole.scrollHeight;
   }
 
-  function configureTitleSlideHold() {
+  function configureTitleSlideHold(slideManifest) {
     const titleSlide = document.getElementById("title-slide");
     if (!titleSlide) {
       log("title slide missing");
       return;
     }
-    titleSlide.setAttribute("data-autoslide", String(TITLE_SLIDE_HOLD_MS));
-    log(`title slide hold: ${TITLE_SLIDE_HOLD_MS}ms`);
+    const titleEntry = Array.isArray(slideManifest)
+      ? slideManifest.find((item) => Number(item.index) === 1 && item.slide_id === "title-slide")
+      : null;
+    const holdMs = titleEntry && Number.isFinite(Number(titleEntry.autoslide_ms))
+      ? Number(titleEntry.autoslide_ms)
+      : 2500;
+    titleSlide.setAttribute("data-autoslide", String(holdMs));
+    log(`title slide hold: ${holdMs}ms`);
   }
 });
 """

@@ -11,6 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "decktape": "^3.16.1",
     "puppeteer": "^24.43.1"
   }
 }
